@@ -24,17 +24,34 @@ jobs:
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version:  9.3.1
+          gradle-version: '9.3.1'
 
       - name: Extract NOVA AI
         run: |
           unzip -q nova-ai.zip -d nova-source
-          PROJECT_FILE=$(find nova-source -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
+
+          PROJECT_FILE=$(find nova-source -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
+
           if [ -z "$PROJECT_FILE" ]; then
             echo "Gradle project not found"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Create Debug Keystore
+        run: |
+          cd "$PROJECT_DIR"
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build APK
         run: |
@@ -46,3 +63,4 @@ jobs:
         with:
           name: NOVA-AI-APK
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
